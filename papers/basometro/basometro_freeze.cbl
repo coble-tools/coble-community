@@ -15,7 +15,7 @@ channels:
 languages:
   - python=3.10.19@conda-forge
 flags:
-  - compile-tools: true
+  - compile: tools=true
   - dependencies: false
   - priority: flexible
   - export: PYTHONNOUSERSITE="1"

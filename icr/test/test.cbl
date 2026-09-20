@@ -6,7 +6,7 @@ coble:
 channels:
   - bioconda
   - conda-forge
-compilers:
+flags:
   - cran-repo: https://packagemanager.posit.co/cran/2026-04-01
 languages:
   - r-base=4.5.2

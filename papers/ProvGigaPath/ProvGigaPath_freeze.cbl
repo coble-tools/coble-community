@@ -16,7 +16,7 @@ channels:
 languages:
   - python=3.9.25@defaults
 flags:
-  - compile-tools: true
+  - compile: tools=true
   - dependencies: false
   - priority: flexible
   - export: CUDA_HOME="/home/ralcraft/miniforge3/envs/ProvGigaPath"
