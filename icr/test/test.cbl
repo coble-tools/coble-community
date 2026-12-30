@@ -10,7 +10,7 @@ channels:
 
 languages:
   - r-base=4.5.2
-  - python 3.14
+  - python=3.14
 
 flags:
   - cran-repo: https://packagemanager.posit.co/cran/2026-04-01
