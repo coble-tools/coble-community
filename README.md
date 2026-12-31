@@ -3,8 +3,8 @@
 If you have a recipe that you would like to contribute to the Coble project, please follow these guidelines:
 
 ## Naming and Structure
-**Naming Convention:** Please use your institution for folder in a recognisable format then a project name eg "icr/sylver". You will then create a directory and cbl file in recipes like:
-`recipes/icr/sylver/sylver.cbl`
+**Naming Convention:** Please use your institution for folder in a recognisable format then a project name eg "icr/sylver". You will then create a directory and cbl file like:
+`icr/sylver/sylver.cbl`
 
 **Publication or pre-print:** The recipes are intended for academic papers in publication or pre-print for reproducibility. Please ensure that your recipe is associated with a relevant publication or pre-print and include a README.md that has the following info:
 - Full reference to the publication or pre-print
@@ -14,38 +14,61 @@ If you have a recipe that you would like to contribute to the Coble project, ple
 - Instructions on how to use the recipe
 - Any additional information about the recipe that may be useful for users
 
-**dockerhub**
-If you include the `.DOCKERHUB` file for build to dockerhub, the image will be called: `coble/coble:icr-sylver` and available at:
-[packages/coble](https://github.com/coble-tools/coble/pkgs/container/coble)
+## Finding and downloading the images
+Docker and Singularity images are built from the same recipe and published on GitHub: [COBLE Community Containers](https://github.com/orgs/coble-tools/packages?repo_name=coble-community).
+
+Each recipe has its own package, named in lower case after its folder and recipe, so `icr/test` becomes `coble-icr-test`. Every build is tagged with its date, and `latest` is the most recent one. Use the date in a publication, so that readers get the same image.
+
+```bash
+# Docker
+docker pull ghcr.io/coble-tools/coble-icr-test:latest
+docker pull ghcr.io/coble-tools/coble-icr-test:<yyyy-mm-dd>
+
+# Singularity, where the tag ends in -sif-amd64 (Intel) or -sif-arm64 (ARM)
+singularity pull coble-icr-test.sif oras://ghcr.io/coble-tools/coble-icr-test:latest-sif-amd64
+singularity pull coble-icr-test.sif oras://ghcr.io/coble-tools/coble-icr-test:<yyyy-mm-dd>-sif-amd64
+```
+
+Then run `validate.sh` inside the container to check it works.
+
+Images published before 2027 are all in one package, [coble](https://github.com/coble-tools/coble/pkgs/container/coble), with the folder and recipe as the tag:
+```bash
+# Docker
+docker pull ghcr.io/coble-tools/coble:papers-deseq2
+
+# Singularity
+singularity build coble-papers-deseq2.sif docker://ghcr.io/coble-tools/coble:papers-deseq2
+```
 
 ## Validation
-For local builds, a validate script is optional, but for a container the validation is required so that someone can run the container then simply run `validate.sh` to check success. It is up to you how meaningful and comprehensive the `validate.sh` file is, we will automatically only verify its existence. This file must go in the folder next to the recipe and be named "validate.sh" and should be a bash script that performs some checks on the environment or runs some code. Please look at the examples already given in recipes for guidance.
+For local builds, a validate script is optional, but for a container the validation is required so that someone can run the container then simply run `validate.sh` to check success. It is up to you how meaningful and comprehensive the `validate.sh` file is, we will automatically only verify its existence. This file must go in a folder called `validate` next to the recipe and be named "validate.sh" and should be a bash script that performs some checks on the environment or runs some code. Please look at the examples already given in `papers` for guidance.
 
 ## Testing in conda
 Before submitting your recipe, please test it in a conda environment to ensure that it works as expected. Test the recipe with the build command:
 ```bash
-coble build -- recipe recipes/icr/sylver/sylver.cbl --env icr-sylver-test --validate recipes/icr/sylver/validate.sh
+coble build --recipe icr/sylver/sylver.cbl --env icr-sylver-test --validate icr/sylver/validate/validate.sh --val-folder icr/sylver/validate
 ```
-Two of the outputs from the test are required alongside the input recipe for the pull request:
+Three of the outputs from the test are required alongside the input recipe for the pull request:
 ```
-recipes/
-└── icr/
-        ├──sylver/
-        ├── icr-sylver.cbl
-        ├── icr-sylver_frozen.yaml
-        └── icr-sylver_summary.txt
-        └── README.md
-        └── .DOCKERHUB  (optional file to request dockerhub builds)
+icr/
+└── sylver/
+    ├── README.md
+    ├── sylver.cbl
+    ├── sylver_export.cbl
+    ├── sylver_export_linux-64.cbl   (named after the platform you tested on)
+    ├── sylver_summary.txt
+    └── validate/
+        └── validate.sh
 ```
  These provide the full picture of reproducibility with logs timings and errors and versions and channels.
 
 ## Submission guidelines
 
-1. **Fork the Repository**: Start by forking the Coble repository to your own GitHub account.
+1. **Fork the Repository**: Start by forking the [coble-community](https://github.com/coble-tools/coble-community) repository to your own GitHub account.
 2. **Create a New Branch**: Create a new branch for your recipe contribution.
 3. **Test Your Recipe**: Before submitting, make sure to test your recipe to ensure it works as expected.
-4. **Add Your files**: Add your recipe file and other files in the `recipes/icr-sylver/` directory. Ensure that your recipe follows the existing format and conventions.
-5. Indicate if you would like the recipe build on DOCKER HUB CI by including a file .dockerhub
-6. **Submit a Pull Request**: Once you are satisfied with your recipe, submit a pull request to the main Coble repository. Provide a clear description of your recipe and any relevant details.
+4. **Add Your files**: Add your recipe file and other files in the `icr/sylver/` directory. Ensure that your recipe follows the existing format and conventions.
+5. **Ask for images**: Say in your pull request if you would like Docker and Singularity images. The maintainers start the build.
+6. **Submit a Pull Request**: Once you are satisfied with your recipe, submit a pull request to the `coble-community` repository. Provide a clear description of your recipe and any relevant details.
 7. **Review Process**: Your pull request will be reviewed by the maintainers. They may provide feedback or request changes before merging.
 8. **Reproducibility achieved!**: Once your recipe is merged, celebrate your contribution to the COBLE community!

@@ -30,7 +30,26 @@ permissions:
   packages: write
 
 jobs:
+  # Each recipe has its own package, e.g. icr/test is coble-icr-test, tagged with the date and latest
+  names:
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.names.outputs.image }}
+      date: ${{ steps.names.outputs.date }}
+    steps:
+      - name: Set the image name and date
+        id: names
+        env:
+          OWNER: ${{ github.repository_owner }}
+          FOLDER: ${{ github.event.inputs.folder }}
+          CBL: ${{ github.event.inputs.cbl }}
+        run: |
+          echo "image=$(echo "ghcr.io/$OWNER/coble-$FOLDER-$CBL" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+          echo "date=$(date -u +%Y-%m-%d)" >> $GITHUB_OUTPUT
+          cat $GITHUB_OUTPUT
+
   build_amd64:
+    needs: names
     if: ${{ github.event.inputs.arch == 'amd64' || github.event.inputs.arch == 'both' }}
     runs-on: ubuntu-latest
     steps:
@@ -45,15 +64,12 @@ jobs:
         shell: bash -el {0}
         run: conda install -y rachelsa::coble
 
-      - name: Set lowercase owner
-        run: echo "OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-
       - name: Set image tag
         run: |
           if [ "${{ github.event.inputs.arch }}" == "both" ]; then
-            echo "IMAGE_TAG=ghcr.io/${{ env.OWNER }}/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}-amd64" >> $GITHUB_ENV
+            echo "IMAGE_TAG=${{ needs.names.outputs.image }}:${{ needs.names.outputs.date }}-amd64" >> $GITHUB_ENV
           else
-            echo "IMAGE_TAG=ghcr.io/${{ env.OWNER }}/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}" >> $GITHUB_ENV
+            echo "IMAGE_TAG=${{ needs.names.outputs.image }}:${{ needs.names.outputs.date }}" >> $GITHUB_ENV
           fi
 
       - uses: docker/login-action@v3
@@ -97,6 +113,11 @@ jobs:
       - name: Ensure image is pushed
         run: |
           docker push ${{ env.IMAGE_TAG }}
+          # For both architectures, latest is made in the manifest job
+          if [ "${{ github.event.inputs.arch }}" != "both" ]; then
+            docker tag ${{ env.IMAGE_TAG }} ${{ needs.names.outputs.image }}:latest
+            docker push ${{ needs.names.outputs.image }}:latest
+          fi
 
       - name: Check disk space after build
         if: always()
@@ -115,6 +136,7 @@ jobs:
           rm -f cbl-*.tar || true
 
   build_arm64:
+    needs: names
     if: ${{ github.event.inputs.arch == 'arm64' || github.event.inputs.arch == 'both' }}
     runs-on: ubuntu-24.04-arm
     steps:
@@ -129,15 +151,12 @@ jobs:
         shell: bash -el {0}
         run: conda install -y rachelsa::coble
 
-      - name: Set lowercase owner
-        run: echo "OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-
       - name: Set image tag
         run: |
           if [ "${{ github.event.inputs.arch }}" == "both" ]; then
-            echo "IMAGE_TAG=ghcr.io/${{ env.OWNER }}/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}-arm64" >> $GITHUB_ENV
+            echo "IMAGE_TAG=${{ needs.names.outputs.image }}:${{ needs.names.outputs.date }}-arm64" >> $GITHUB_ENV
           else
-            echo "IMAGE_TAG=ghcr.io/${{ env.OWNER }}/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}" >> $GITHUB_ENV
+            echo "IMAGE_TAG=${{ needs.names.outputs.image }}:${{ needs.names.outputs.date }}" >> $GITHUB_ENV
           fi
 
       - uses: docker/login-action@v3
@@ -181,6 +200,11 @@ jobs:
       - name: Ensure image is pushed
         run: |
           docker push ${{ env.IMAGE_TAG }}
+          # For both architectures, latest is made in the manifest job
+          if [ "${{ github.event.inputs.arch }}" != "both" ]; then
+            docker tag ${{ env.IMAGE_TAG }} ${{ needs.names.outputs.image }}:latest
+            docker push ${{ needs.names.outputs.image }}:latest
+          fi
 
       - name: Check disk space after build
         if: always()
@@ -200,6 +224,7 @@ jobs:
 
   # Builds the .sif from the recipe at the same time as docker, not from the docker image
   build_singularity:
+    needs: names
     name: singularity ${{ matrix.arch }}
     strategy:
       fail-fast: false
@@ -260,9 +285,10 @@ jobs:
 
       - name: Push
         run: |
-          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
           echo '${{ secrets.GITHUB_TOKEN }}' | apptainer registry login --username ${{ github.actor }} --password-stdin oras://ghcr.io
-          apptainer push $SIF_NAME.sif oras://ghcr.io/$OWNER/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}-sif-${{ matrix.arch }}
+          for TAG in ${{ needs.names.outputs.date }} latest; do
+            apptainer push $SIF_NAME.sif oras://${{ needs.names.outputs.image }}:$TAG-sif-${{ matrix.arch }}
+          done
 
       - name: Save the def and logs
         if: always()
@@ -274,16 +300,13 @@ jobs:
             ${{ env.RECIPE_DIR }}/*.log
 
   manifest:
-    needs: [build_amd64, build_arm64]
+    needs: [names, build_amd64, build_arm64]
     if: |
       always() &&
       github.event.inputs.arch == 'both' &&
       (needs.build_amd64.result == 'success' || needs.build_arm64.result == 'success')
     runs-on: ubuntu-latest
     steps:
-      - name: Set lowercase owner
-        run: echo "OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -292,15 +315,16 @@ jobs:
 
       - name: Create multi-arch manifest
         run: |
-          TAG=ghcr.io/${{ env.OWNER }}/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}
+          IMAGE=${{ needs.names.outputs.image }}
+          DATE=${{ needs.names.outputs.date }}
           IMAGES=""
           if [ "${{ needs.build_amd64.result }}" == "success" ]; then
-            IMAGES="$IMAGES ghcr.io/${{ env.OWNER }}/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}-amd64"
+            IMAGES="$IMAGES $IMAGE:$DATE-amd64"
           fi
           if [ "${{ needs.build_arm64.result }}" == "success" ]; then
-            IMAGES="$IMAGES ghcr.io/${{ env.OWNER }}/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}-arm64"
+            IMAGES="$IMAGES $IMAGE:$DATE-arm64"
           fi
           echo "Creating manifest from:$IMAGES"
-          docker buildx imagetools create -t $TAG $IMAGES
+          docker buildx imagetools create -t $IMAGE:$DATE -t $IMAGE:latest $IMAGES
 
 
