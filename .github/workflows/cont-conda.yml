@@ -30,7 +30,8 @@ permissions:
   packages: write
 
 jobs:
-  # Each recipe has its own package, e.g. icr/test is coble-icr-test, tagged with the date and latest
+  # Each recipe has its own packages, tagged with the date and latest, e.g. for icr/test:
+  # coble-icr-test (docker), coble-icr-test-sif and coble-icr-test-sif-arm64 (singularity)
   names:
     runs-on: ubuntu-latest
     outputs:
@@ -234,6 +235,7 @@ jobs:
     env:
       RECIPE_DIR: ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}
       SIF_NAME: coble-${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}
+      SIF_PACKAGE: ${{ needs.names.outputs.image }}-sif${{ matrix.arch == 'arm64' && '-arm64' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -287,7 +289,7 @@ jobs:
         run: |
           echo '${{ secrets.GITHUB_TOKEN }}' | apptainer registry login --username ${{ github.actor }} --password-stdin oras://ghcr.io
           for TAG in ${{ needs.names.outputs.date }} latest; do
-            apptainer push $SIF_NAME.sif oras://${{ needs.names.outputs.image }}:$TAG-sif-${{ matrix.arch }}
+            apptainer push $SIF_NAME.sif oras://$SIF_PACKAGE:$TAG
           done
 
       - name: Save the def and logs

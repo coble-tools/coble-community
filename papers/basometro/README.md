@@ -24,7 +24,7 @@ code/coble build \
 
 ```
 docker run --rm -it -v .:/workspace \
-ghcr.io/coble-tools/coble:papers-basometro
+ghcr.io/coble-tools/coble-papers-basometro:latest
 ```
 
 

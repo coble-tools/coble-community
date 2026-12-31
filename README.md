@@ -17,17 +17,25 @@ If you have a recipe that you would like to contribute to the Coble project, ple
 ## Finding and downloading the images
 Docker and Singularity images are built from the same recipe and published on GitHub: [COBLE Community Containers](https://github.com/orgs/coble-tools/packages?repo_name=coble-community).
 
-Each recipe has its own package, named in lower case after its folder and recipe, so `icr/test` becomes `coble-icr-test`. Every build is tagged with its date, and `latest` is the most recent one. Use the date in a publication, so that readers get the same image.
+Each recipe has its own packages, named in lower case after its folder and recipe, so for `icr/test`:
+
+| Package | What it is |
+|---|---|
+| `coble-icr-test` | Docker, for Intel/AMD and ARM |
+| `coble-icr-test-sif` | Singularity, for Intel/AMD, which is most clusters |
+| `coble-icr-test-sif-arm64` | Singularity, for ARM clusters, where `uname -m` shows `aarch64` |
 
 ```bash
 # Docker
 docker pull ghcr.io/coble-tools/coble-icr-test:latest
-docker pull ghcr.io/coble-tools/coble-icr-test:<yyyy-mm-dd>
 
-# Singularity, where the tag ends in -sif-amd64 (Intel) or -sif-arm64 (ARM)
-singularity pull coble-icr-test.sif oras://ghcr.io/coble-tools/coble-icr-test:latest-sif-amd64
-singularity pull coble-icr-test.sif oras://ghcr.io/coble-tools/coble-icr-test:<yyyy-mm-dd>-sif-amd64
+# Singularity
+singularity pull coble-icr-test.sif oras://ghcr.io/coble-tools/coble-icr-test-sif:latest
 ```
+
+Every build is also tagged with its date, such as `2026-12-31`, and `latest` is the most recent one. Use the date in a publication, so that readers get the same image. The Docker tags ending in `-amd64` and `-arm64` are the two halves of the image and can be ignored.
+
+GitHub shows a `docker pull` command on every package. For packages with `sif` in the name, use `singularity pull` as above instead.
 
 Then run `validate.sh` inside the container to check it works.
 

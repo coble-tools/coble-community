@@ -35,16 +35,16 @@ export HF_TOKEN=hf_**********
 ## Access from packages
 ### Docker
 docker pull \
-ghcr.io/coble-tools/coble:papers-provgigapath
+ghcr.io/coble-tools/coble-papers-provgigapath:latest
 
 docker run --rm -it -v .:/workspace \
 --gpus all -e HF_TOKEN \
-ghcr.io/coble-tools/coble:papers-provgigapath
+ghcr.io/coble-tools/coble-papers-provgigapath:latest
 
 ### Singularity
-singularity build \
+singularity pull \
 coble-papers-provgigapath.sif \
-docker://ghcr.io/coble-tools/coble:papers-provgigapath
+oras://ghcr.io/coble-tools/coble-papers-provgigapath-sif:latest
 
 singularity shell --nv \
 --bind .:/workspace \

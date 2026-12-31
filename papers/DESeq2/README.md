@@ -5,8 +5,8 @@ The docker image on GitHub has an amd64 version.
 To download the docker image and use it locally do (mounting your current working directory to the workspace inside the container and starting in workspace):
 ```bash
 # Docker
-docker pull ghcr.io/coble-tools/coble:papers-deseq2
-docker run --rm -it -v .:/workspace ghcr.io/coble-tools/coble:papers-deseq2
+docker pull ghcr.io/coble-tools/coble-papers-deseq2:latest
+docker run --rm -it -v .:/workspace ghcr.io/coble-tools/coble-papers-deseq2:latest
 validate.sh
 ```
 
@@ -14,10 +14,10 @@ To download as singularity to use eg on HPC (you retain access to the host insid
 
 ```bash
 # Docker
-docker pull ghcr.io/coble-tools/coble:papers-deseq2
-docker run --rm -it -v .:/workspace ghcr.io/coble-tools/coble:papers-deseq2
+docker pull ghcr.io/coble-tools/coble-papers-deseq2:latest
+docker run --rm -it -v .:/workspace ghcr.io/coble-tools/coble-papers-deseq2:latest
 # Singularity
-singularity build coble-papers-deseq2.sif docker://ghcr.io/coble-tools/coble:papers-deseq2
+singularity pull coble-papers-deseq2.sif oras://ghcr.io/coble-tools/coble-papers-deseq2-sif:latest
 singularity shell coble-papers-deseq2.sif
 ```
 
@@ -45,10 +45,10 @@ Now simply typing in `validate.sh` at the command line starts this script.
 Or to retrieve from docker
 
 # Docker
-docker pull ghcr.io/coble-tools/coble:papers-deseq2
-docker run --rm -it -v .:/workspace ghcr.io/coble-tools/coble:papers-deseq2
+docker pull ghcr.io/coble-tools/coble-papers-deseq2:latest
+docker run --rm -it -v .:/workspace ghcr.io/coble-tools/coble-papers-deseq2:latest
 # Singularity
-singularity build coble-papers-deseq2.sif docker://ghcr.io/coble-tools/coble:papers-deseq2
+singularity pull coble-papers-deseq2.sif oras://ghcr.io/coble-tools/coble-papers-deseq2-sif:latest
 singularity shell coble-papers-deseq2.sif
 Bioinformatics
 
