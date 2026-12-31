@@ -198,6 +198,81 @@ jobs:
           docker system prune -af --volumes || true
           rm -f cbl-*.tar || true
 
+  # Builds the .sif from the recipe at the same time as docker, not from the docker image
+  build_singularity:
+    name: singularity ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event.inputs.arch == 'both' && '["amd64","arm64"]' || format('["{0}"]', github.event.inputs.arch)) }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    env:
+      RECIPE_DIR: ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}
+      SIF_NAME: coble-${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-activate-base: true
+          activate-environment: ""
+
+      - name: Install coble via conda
+        shell: bash -el {0}
+        run: conda install -y rachelsa::coble
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.cargo
+          docker system prune -af --volumes || true
+          df -h /
+
+      - name: Install apptainer
+        run: |
+          # Ubuntu 24.04 stops ordinary users building containers unless this is turned off
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          DEB=apptainer_1.6.1_${{ matrix.arch }}.deb
+          wget -q "https://github.com/apptainer/apptainer/releases/download/v1.6.1/$DEB"
+          sudo apt-get update
+          sudo apt-get install -y "./$DEB"
+
+      - name: Build
+        shell: bash -el {0}
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          coble build \
+            --recipe $RECIPE_DIR/${{ github.event.inputs.cbl }}.cbl \
+            --validate $RECIPE_DIR/validate/validate.sh \
+            --val-folder $RECIPE_DIR/validate \
+            --env ${{ github.event.inputs.cbl }} \
+            --ubuntu ${{ github.event.inputs.ubuntu }} \
+            --containers apptainer \
+            --image $SIF_NAME
+
+      - name: Check the environment is activated
+        run: apptainer exec $SIF_NAME.sif bash -c 'echo "$CONDA_DEFAULT_ENV"; [ "$CONDA_DEFAULT_ENV" = "${{ github.event.inputs.cbl }}" ]'
+
+      # Shown but does not stop the push, as some recipes need a GPU or a token to validate
+      - name: Validate
+        continue-on-error: true
+        run: apptainer exec $SIF_NAME.sif validate.sh
+
+      - name: Push
+        run: |
+          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          echo '${{ secrets.GITHUB_TOKEN }}' | apptainer registry login --username ${{ github.actor }} --password-stdin oras://ghcr.io
+          apptainer push $SIF_NAME.sif oras://ghcr.io/$OWNER/coble:${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}-sif-${{ matrix.arch }}
+
+      - name: Save the def and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: singularity-${{ matrix.arch }}
+          path: |
+            ${{ env.RECIPE_DIR }}/*.def
+            ${{ env.RECIPE_DIR }}/*.log
+
   manifest:
     needs: [build_amd64, build_arm64]
     if: |

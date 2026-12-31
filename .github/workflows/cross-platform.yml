@@ -1,0 +1,102 @@
+name: Cross-platform Conda Build (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: 'Folder to build, every recipe inside it is built (e.g. icr/test)'
+        required: true
+        default: 'icr/test'
+
+permissions:
+  contents: read
+
+env:
+  FOLDER: ${{ inputs.folder }}
+
+jobs:
+  find_recipes:
+    runs-on: ubuntu-latest
+    outputs:
+      recipes: ${{ steps.find.outputs.recipes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the recipes, leaving out exports
+        id: find
+        run: |
+          find "$FOLDER" -name '*.cbl' ! -name '*_export*' ! -name '*_freeze*' | sort > recipes.txt
+          cat recipes.txt
+          if [ ! -s recipes.txt ]; then
+            echo "No recipes found in $FOLDER"
+            exit 1
+          fi
+          echo "recipes=$(jq -R . recipes.txt | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: find_recipes
+    name: ${{ matrix.recipe }} ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: ${{ fromJSON(needs.find_recipes.outputs.recipes) }}
+        platform: [linux-64, linux-aarch64, osx-64, osx-arm64]
+        include:
+          - platform: linux-64
+            runner: ubuntu-24.04
+          - platform: linux-aarch64
+            runner: ubuntu-24.04-arm
+          - platform: osx-64
+            runner: macos-15-intel
+          - platform: osx-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      RECIPE: ${{ matrix.recipe }}
+      PLATFORM: ${{ matrix.platform }}
+      GITHUB_PAT: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: cbl-env
+
+      - name: Install coble
+        run: |
+          conda install -y rachelsa::coble
+          coble --version
+          conda info
+
+      - name: Set names
+        run: |
+          NAME=$(basename "$RECIPE" .cbl)
+          echo "RECIPE_DIR=$(dirname "$RECIPE")" >> "$GITHUB_ENV"
+          echo "ENV_NAME=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          VALIDATE=""
+          if [ -f "$RECIPE_DIR/validate/validate.sh" ]; then
+            VALIDATE="--validate $RECIPE_DIR/validate/validate.sh --val-folder $RECIPE_DIR/validate"
+          fi
+          coble build --recipe "$RECIPE" --env "$ENV_NAME" --rebuild $VALIDATE
+
+      - name: Validate
+        run: |
+          conda activate "$ENV_NAME"
+          validate.sh
+
+      - name: Check the export is for this platform
+        run: ls -l "$RECIPE_DIR"/*_export_"$PLATFORM".cbl
+
+      - name: Save the recipe, logs and exports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ENV_NAME }}-${{ matrix.platform }}
+          path: ${{ env.RECIPE_DIR }}
