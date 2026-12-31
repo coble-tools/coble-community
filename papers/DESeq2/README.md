@@ -1,6 +1,6 @@
 # DESEq2 Environment for Publication Reproducibility
 
-The docker impage on GitHub has an amd64 version.
+The docker image on GitHub has an amd64 version.
 
 To download the docker image and use it locally do (mounting your current working directory to the workspace inside the container and starting in workspace):
 ```bash
@@ -59,14 +59,14 @@ Bioinformatics
 
 Original DESeq2 paper (Genome Biology, 2014): https://genomebiology.biomedcentral.com/articles/10.1186/s13059-014-0550-8
 
-Provides link the the package: https://www.bioconductor.org/packages/release/bioc/html/DESeq2.html
+Provides link to the package: https://www.bioconductor.org/packages/release/bioc/html/DESeq2.html
 
 
 And the lab page: https://github.com/thelovelab/DESeq2
 
-The Supplementary methods privides the original versions: [Additional file 1: Supplementary methods, tables and figures.](https://static-content.springer.com/esm/art%3A10.1186%2Fs13059-014-0550-8/MediaObjects/13059_2014_550_MOESM1_ESM.pdf)
+The Supplementary methods provides the original versions: [Additional file 1: Supplementary methods, tables and figures.](https://static-content.springer.com/esm/art%3A10.1186%2Fs13059-014-0550-8/MediaObjects/13059_2014_550_MOESM1_ESM.pdf)
 
-The BiocConductor releases will help me choose the best version:
+The Bioconductor releases will help me choose the best version:
 https://bioconductor.org/about/release-announcements/
 
 It could be 2.14 or 3.0, 2.14 gives me DESeq2 1.4.5 which is probably my best version.
@@ -90,6 +90,6 @@ Additional file 1: Table S3: Versions of software used in manuscript
 
 This is all we have, no R version, so we are going to base it around the requirements given in DESeq2. I am going to use COBLE find for this. I will start with a template for the whole thing and then put in these packages with find.
 
-Crucially the link given in the paper to the code availibility is missing: https://www.huber.embl.de/DESeq2paper
+Crucially the link given in the paper to the code availability is missing: https://www.huber.embl.de/DESeq2paper
 
 

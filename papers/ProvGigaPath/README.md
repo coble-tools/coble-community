@@ -26,7 +26,7 @@ code/coble build \
 --containers docker,singularity
 ```
 
-## Accessing hugging fact through time
+## Accessing hugging face through time
 
 ### add to the .bashrc
 export HF_TOKEN=hf_**********
