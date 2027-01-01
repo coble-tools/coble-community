@@ -10,6 +10,7 @@ channels:
 languages:
   - python=3.10
 pip:
+  - google-api-core==2.30.0
   - pydata-google-auth==1.9.0
   - pydot==3.0.3
   - pydotplus==2.0.2
