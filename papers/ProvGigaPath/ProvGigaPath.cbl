@@ -34,7 +34,7 @@ bash:
 pip:
   - psutil
 bash:
-  - python -m pip install flash-attn==2.5.8 --no-build-isolation
+  - python -m pip install flash-attn==2.5.8 --no-build-isolation --no-cache-dir
 pip:
   - numpy==1.26.4
   - omegaconf
