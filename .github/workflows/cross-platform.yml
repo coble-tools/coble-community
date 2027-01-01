@@ -1,4 +1,5 @@
 name: Cross-platform Conda Build (Manual)
+run-name: ${{ inputs.folder }} (cross-platform test)
 
 on:
   workflow_dispatch:

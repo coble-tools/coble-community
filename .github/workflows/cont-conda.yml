@@ -1,4 +1,5 @@
 name: GitHub/Docker Image (Manual)
+run-name: ${{ inputs.folder }}/${{ inputs.cbl }} (${{ inputs.arch }}, Ubuntu ${{ inputs.ubuntu }})
 
 on:
   workflow_dispatch:
