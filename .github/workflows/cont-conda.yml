@@ -1,17 +1,29 @@
 name: GitHub/Docker Image (Manual)
-run-name: ${{ inputs.folder }}/${{ inputs.cbl }} (${{ inputs.arch }}, Ubuntu ${{ inputs.ubuntu }})
+run-name: ${{ inputs.recipe }} (${{ inputs.containers }}, ${{ inputs.arch }}, Ubuntu ${{ inputs.ubuntu }})
 
 on:
   workflow_dispatch:
     inputs:
-      folder:
-        description: 'Name of folder/institution (e.g. utils, icr...)'
+      # Add a line here for each new recipe, FOLDER/NAME for FOLDER/NAME/NAME.cbl
+      recipe:
+        description: 'Recipe to build'
         required: true
-        default: 'icr'
-      cbl:
-        description: 'Name of cbl to build (e.g. small)'
+        type: choice
+        default: 'icr/test'
+        options:
+          - icr/test
+          - papers/DESeq2
+          - papers/ProvGigaPath
+          - papers/basometro
+      containers:
+        description: 'Containers to build'
         required: true
-        default: 'test'
+        type: choice
+        default: 'both'
+        options:
+          - both
+          - docker
+          - singularity
       ubuntu:
         description: 'Name of ubuntu version (e.g. 20.04, 22.04)'
         required: true
@@ -36,6 +48,8 @@ jobs:
   names:
     runs-on: ubuntu-latest
     outputs:
+      folder: ${{ steps.names.outputs.folder }}
+      cbl: ${{ steps.names.outputs.cbl }}
       image: ${{ steps.names.outputs.image }}
       date: ${{ steps.names.outputs.date }}
     steps:
@@ -43,16 +57,19 @@ jobs:
         id: names
         env:
           OWNER: ${{ github.repository_owner }}
-          FOLDER: ${{ github.event.inputs.folder }}
-          CBL: ${{ github.event.inputs.cbl }}
+          RECIPE: ${{ github.event.inputs.recipe }}
         run: |
+          FOLDER=${RECIPE%/*}
+          CBL=${RECIPE##*/}
+          echo "folder=$FOLDER" >> $GITHUB_OUTPUT
+          echo "cbl=$CBL" >> $GITHUB_OUTPUT
           echo "image=$(echo "ghcr.io/$OWNER/coble-$FOLDER-$CBL" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
           echo "date=$(date -u +%Y-%m-%d)" >> $GITHUB_OUTPUT
           cat $GITHUB_OUTPUT
 
   build_amd64:
     needs: names
-    if: ${{ github.event.inputs.arch == 'amd64' || github.event.inputs.arch == 'both' }}
+    if: ${{ github.event.inputs.containers != 'singularity' && (github.event.inputs.arch == 'amd64' || github.event.inputs.arch == 'both') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -104,21 +121,30 @@ jobs:
           BUILDKIT_PROGRESS: plain
         run: |
           coble build \
-            --recipe ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}/${{ github.event.inputs.cbl }}.cbl \
-            --validate ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}/validate/validate.sh \
-            --val-folder ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}/validate \
-            --env ${{ github.event.inputs.cbl }} \
+            --recipe ${{ github.event.inputs.recipe }}/${{ needs.names.outputs.cbl }}.cbl \
+            --validate ${{ github.event.inputs.recipe }}/validate/validate.sh \
+            --val-folder ${{ github.event.inputs.recipe }}/validate \
+            --env ${{ needs.names.outputs.cbl }} \
             --ubuntu ${{ github.event.inputs.ubuntu }} \
             --containers docker \
             --image ${{ env.IMAGE_TAG }}
 
       - name: Ensure image is pushed
         run: |
-          docker push ${{ env.IMAGE_TAG }}
+          # The first push of a new package often fails at GitHub's end, so try up to 3 times
+          push() {
+            for TRY in 1 2 3; do
+              docker push "$1" && return 0
+              echo "Push $TRY of 3 failed"
+              sleep 30
+            done
+            return 1
+          }
+          push ${{ env.IMAGE_TAG }}
           # For both architectures, latest is made in the manifest job
           if [ "${{ github.event.inputs.arch }}" != "both" ]; then
             docker tag ${{ env.IMAGE_TAG }} ${{ needs.names.outputs.image }}:latest
-            docker push ${{ needs.names.outputs.image }}:latest
+            push ${{ needs.names.outputs.image }}:latest
           fi
 
       - name: Check disk space after build
@@ -139,7 +165,7 @@ jobs:
 
   build_arm64:
     needs: names
-    if: ${{ github.event.inputs.arch == 'arm64' || github.event.inputs.arch == 'both' }}
+    if: ${{ github.event.inputs.containers != 'singularity' && (github.event.inputs.arch == 'arm64' || github.event.inputs.arch == 'both') }}
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -191,21 +217,30 @@ jobs:
           BUILDKIT_PROGRESS: plain
         run: |
           coble build \
-            --recipe ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}/${{ github.event.inputs.cbl }}.cbl \
-            --validate ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}/validate/validate.sh \
-            --val-folder ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}/validate \
-            --env ${{ github.event.inputs.cbl }} \
+            --recipe ${{ github.event.inputs.recipe }}/${{ needs.names.outputs.cbl }}.cbl \
+            --validate ${{ github.event.inputs.recipe }}/validate/validate.sh \
+            --val-folder ${{ github.event.inputs.recipe }}/validate \
+            --env ${{ needs.names.outputs.cbl }} \
             --ubuntu ${{ github.event.inputs.ubuntu }} \
             --containers docker \
             --image ${{ env.IMAGE_TAG }}
 
       - name: Ensure image is pushed
         run: |
-          docker push ${{ env.IMAGE_TAG }}
+          # The first push of a new package often fails at GitHub's end, so try up to 3 times
+          push() {
+            for TRY in 1 2 3; do
+              docker push "$1" && return 0
+              echo "Push $TRY of 3 failed"
+              sleep 30
+            done
+            return 1
+          }
+          push ${{ env.IMAGE_TAG }}
           # For both architectures, latest is made in the manifest job
           if [ "${{ github.event.inputs.arch }}" != "both" ]; then
             docker tag ${{ env.IMAGE_TAG }} ${{ needs.names.outputs.image }}:latest
-            docker push ${{ needs.names.outputs.image }}:latest
+            push ${{ needs.names.outputs.image }}:latest
           fi
 
       - name: Check disk space after build
@@ -227,6 +262,7 @@ jobs:
   # Builds the .sif from the recipe at the same time as docker, not from the docker image
   build_singularity:
     needs: names
+    if: ${{ github.event.inputs.containers != 'docker' }}
     name: singularity ${{ matrix.arch }}
     strategy:
       fail-fast: false
@@ -234,8 +270,8 @@ jobs:
         arch: ${{ fromJSON(github.event.inputs.arch == 'both' && '["amd64","arm64"]' || format('["{0}"]', github.event.inputs.arch)) }}
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     env:
-      RECIPE_DIR: ${{ github.event.inputs.folder }}/${{ github.event.inputs.cbl }}
-      SIF_NAME: coble-${{ github.event.inputs.folder }}-${{ github.event.inputs.cbl }}
+      RECIPE_DIR: ${{ github.event.inputs.recipe }}
+      SIF_NAME: coble-${{ needs.names.outputs.folder }}-${{ needs.names.outputs.cbl }}
       SIF_PACKAGE: ${{ needs.names.outputs.image }}-sif${{ matrix.arch == 'arm64' && '-arm64' || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -270,16 +306,16 @@ jobs:
           GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
         run: |
           coble build \
-            --recipe $RECIPE_DIR/${{ github.event.inputs.cbl }}.cbl \
+            --recipe $RECIPE_DIR/${{ needs.names.outputs.cbl }}.cbl \
             --validate $RECIPE_DIR/validate/validate.sh \
             --val-folder $RECIPE_DIR/validate \
-            --env ${{ github.event.inputs.cbl }} \
+            --env ${{ needs.names.outputs.cbl }} \
             --ubuntu ${{ github.event.inputs.ubuntu }} \
             --containers apptainer \
             --image $SIF_NAME
 
       - name: Check the environment is activated
-        run: apptainer exec $SIF_NAME.sif bash -c 'echo "$CONDA_DEFAULT_ENV"; [ "$CONDA_DEFAULT_ENV" = "${{ github.event.inputs.cbl }}" ]'
+        run: apptainer exec $SIF_NAME.sif bash -c 'echo "$CONDA_DEFAULT_ENV"; [ "$CONDA_DEFAULT_ENV" = "${{ needs.names.outputs.cbl }}" ]'
 
       # Shown but does not stop the push, as some recipes need a GPU or a token to validate
       - name: Validate
